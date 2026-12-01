@@ -10,6 +10,7 @@ const path      = require('path');
 
 const DB_PATH = process.env.DB_PATH
   || path.join(__dirname, '..', '..', 'metalDados.db');
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 // Módulo singleton — exporta { db, ready }
 // "ready" é uma Promise que resolve quando o banco estiver pronto.
@@ -106,7 +107,19 @@ const ready = (async () => {
     )
   `);
 
-  // Salva no disco após criar as tabelas
+  // Migrações incrementais: mantêm compatibilidade com bancos já existentes.
+  function ensureColumn(table, column, definition) {
+    const rows = db.exec(`PRAGMA table_info(${table})`)[0]?.values || [];
+    if (!rows.some(row => row[1] === column)) db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+  ensureColumn('clientes', 'usuario_id', 'INTEGER REFERENCES usuarios(id)');
+  ensureColumn('clientes', 'email', 'TEXT');
+  ensureColumn('pedidos', 'entrega', 'INTEGER');
+  ensureColumn('pedidos', 'entregador_id', 'INTEGER REFERENCES usuarios(id)');
+  db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_clientes_usuario ON clientes(usuario_id) WHERE usuario_id IS NOT NULL');
+  db.run('CREATE INDEX IF NOT EXISTS idx_pedidos_created ON pedidos(created_at)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_pedidos_cliente ON pedidos(cliente_id)');
+  // Salva no disco após criar tabelas e aplicar migrações
   salvar();
 
   console.log('SQLite (sql.js) conectado:', DB_PATH);
