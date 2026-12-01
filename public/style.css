@@ -987,3 +987,84 @@ select option { background: var(--surf2); } /*Menus suspensos*/
 @media(max-width:768px){.container-graficos{grid-template-columns:1fr}.grafico1,.grafico2{height:260px}.modal-foot{flex-direction:column-reverse}.modal-foot .btn{width:100%}}
 
 .customer-account-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+
+
+/* Organização do formulário de login — preserva a identidade visual */
+.loginIpt-btn {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.login-field {
+  width: 100%;
+  margin: 0;
+}
+
+.login-field .input-icon,
+.login-field .senha-icon {
+  width: 100%;
+  height: 44px;
+  position: relative;
+}
+
+.login-field input {
+  width: 100%;
+  height: 44px;
+  border: 1px solid rgba(255,255,255,.28);
+  border-radius: 8px;
+  padding: 0 44px 0 10px;
+  outline: none;
+}
+
+.login-field .input-icon input {
+  padding-left: 10px;
+}
+
+.login-field .senha-icon input {
+  padding-left: 10px;
+  padding-right: 44px;
+}
+
+.toggle-password {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #777;
+  cursor: pointer;
+  width: 28px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.toggle-password:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.loginIpt-btn .btn-entrarLogin {
+  width: 100%;
+  padding: 10px;
+  margin-top: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
