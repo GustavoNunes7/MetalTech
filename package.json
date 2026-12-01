@@ -1,12 +1,13 @@
 {
   "name": "sistema_metaltech",
   "version": "2.0.0",
-  "description": "Sistema de pizzaria com SQLite (sql.js)",
+  "description": "MetalTech — Sistema de pedidos, gestão de clientes e painel administrativo",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "seed": "node seed.js"
+    "seed": "node seed.js",
+    "check": "node --check index.js && node --check src/routes/index.js && node --check src/database/sqlite.js && node --check src/models/Cliente.js && node --check src/models/Pedido.js && node --check public/script.js && node --check public/cadastro.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
