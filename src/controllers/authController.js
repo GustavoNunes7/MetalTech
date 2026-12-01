@@ -1,6 +1,6 @@
 const Usuario = require('../models/Usuario');
 const Cliente = require('../models/Cliente');
-const { run } = require('../database/sqlite');
+const { get, run } = require('../database/sqlite');
 const sessoes = require('../services/sessionService');
 
 function usuarioPublico(usuario, clienteId = null) {
@@ -25,9 +25,10 @@ async function login(req, res) {
       return res.status(401).json({ erro: 'Credenciais inválidas' });
     }
 
-    const clienteId = usuario.perfil === 'Cliente'
-      ? (await Cliente.findByUsuarioId?.(usuario.id))?.id || null
+    const cliente = usuario.perfil === 'Cliente'
+      ? get('SELECT id FROM clientes WHERE usuario_id = ?', [usuario.id])
       : null;
+    const clienteId = cliente?.id || null;
     const identificador = sessoes.criar(usuario.id);
     sessoes.definirCookie(res, identificador);
     return res.json({ usuario: usuarioPublico(usuario, clienteId) });
