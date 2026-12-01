@@ -172,7 +172,7 @@ function aplicarPerfil(usuario) {
   const subMetais    = document.getElementById('pg-metais-sub');
   if (tituloMetais) tituloMetais.textContent = isGar ? 'Cátalogo' : 'Metais';
   if (subMetais)    subMetais.textContent    = isGar ? 'Metais disponíveis hoje' : 'Gerencie o cátalago';
-  show('btn-novo-metais', !isGar, 'inline-flex');
+  show('btn-novo-metal', !isGar, 'inline-flex');
 
   show('stat-fat', !isGar, 'block');
   show('stat-cli', !isGar, 'block');
