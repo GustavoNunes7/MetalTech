@@ -53,7 +53,7 @@ function formatarPedido(row, itens = []) {
 const Pedido = {
   //seleciona pedidos
 
-  async findAll({ entregadorId } = {}) {
+  async findAll({ entregadorId, clienteId } = {}) {
     await ready;
     let rows;
     if (entregadorId) {
@@ -61,6 +61,8 @@ const Pedido = {
         `${SELECT_PEDIDO} WHERE p.entregador_id = ? ORDER BY p.created_at DESC`,
         [entregadorId]
       );
+    } else if (clienteId) {
+      rows = query(`${SELECT_PEDIDO} WHERE p.cliente_id = ? ORDER BY p.created_at DESC`, [clienteId]);
     } else {
       rows = query(`${SELECT_PEDIDO} ORDER BY p.created_at DESC`);
     }
@@ -125,8 +127,8 @@ const Pedido = {
       `
   INSERT INTO pedidos
     (numero_pedido, cliente_id, subtotal, taxa_entrega, total,
-     forma_pagamento, troco, observacoes, origem)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     forma_pagamento, troco, observacoes, origem, entrega, entregador_id)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `,
       [
         numeroPedido,
@@ -138,6 +140,8 @@ const Pedido = {
         troco || 0,
         observacoes,
         origem,
+        entrega,
+        entregadorId,
       ]
     );
 
