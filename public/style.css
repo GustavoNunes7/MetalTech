@@ -1068,3 +1068,80 @@ select option { background: var(--surf2); } /*Menus suspensos*/
   white-space: nowrap;
   border: 0;
 }
+
+
+/* Cadastro: mesma identidade visual do login, com campos organizados e responsivos. */
+.cadastro-form {
+  max-width: 560px;
+  max-height: min(68vh, 520px);
+  overflow-y: auto;
+  padding: 2px 8px 4px 2px;
+  scrollbar-width: thin;
+}
+
+.cadastro-form .fg {
+  min-width: 0;
+  margin-bottom: 10px;
+}
+
+.cadastro-form .fg label {
+  display: block;
+  margin: 0 0 6px;
+  font-size: .78rem;
+  font-weight: 600;
+  color: rgba(255,255,255,.9);
+}
+
+.cadastro-form .fr2,
+.cadastro-form .fr3 {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+
+.cadastro-form .fr2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cadastro-form .fr3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.cadastro-form .input-icon2 {
+  width: 100%;
+  height: 42px;
+  padding: 0;
+}
+
+.cadastro-form .input-icon2 input {
+  width: 100%;
+  height: 42px;
+  min-width: 0;
+  border-radius: 8px;
+  padding: 0 12px;
+}
+
+.cadastro-form .password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.cadastro-form .password-field input { padding-right: 44px; }
+
+.cadastro-form .toggle-password {
+  right: 8px;
+}
+
+.cadastro-form #btn-login {
+  width: 100%;
+  padding: 10px;
+  margin-top: 8px;
+}
+
+@media (max-width: 768px) {
+  .cadastro-form {
+    max-height: none;
+    overflow: visible;
+  }
+  .cadastro-form .fr3 { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  .cadastro-form .fr2 { grid-template-columns: 1fr; }
+}
