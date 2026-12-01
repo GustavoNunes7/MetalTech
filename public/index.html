@@ -148,7 +148,7 @@
       <!-- Versão e Botão para Sair  -->
       <div class="sb-footer">
         <span>v2.0</span>
-        <button class="btn-logout" onclick="sair()">Sair</button>
+        <button class="btn btn-ghost btn-sm" id="btn-theme" onclick="alternarTema()">☀️ Tema</button><button class="btn-logout" onclick="sair()">Sair</button>
       </div>
     </aside>
 
@@ -285,7 +285,7 @@
         <div class="pg-header">
           <div>
             <h2>Meus Pedidos</h2>
-            <p>Faça seus pedidos online</p>
+            <p id="cliente-boasvindas">Faça seus pedidos online</p>
           </div>
           <button class="btn btn-red" onclick="abrirPedidoCliente()">
             + Fazer Pedido
@@ -306,6 +306,11 @@
 
           <br>
 
+          <div class="card">
+            <div class="card-head"><h3>Minha Conta</h3></div>
+            <div class="card-body" id="cliente-dados">Carregando dados da conta...</div>
+          </div>
+          <br>
           <div class="card">
             <div class="card-head">
               <h3>Meus Pedidos</h3>
@@ -869,6 +874,21 @@
 
   </div>
 
+
+  <div id="m-pedido-cliente" class="modal-bg">
+    <div class="modal">
+      <h3>Novo pedido online</h3>
+      <div class="fg"><label>Metal</label><select id="pc-metal"></select></div>
+      <div class="fr2">
+        <div class="fg"><label>Tamanho</label><select id="pc-tamanho"><option value="P">Pequeno</option><option value="M">Médio</option><option value="G">Grande</option></select></div>
+        <div class="fg"><label>Quantidade</label><input id="pc-qtd" type="number" min="1" value="1"></div>
+      </div>
+      <div class="fg"><label>Forma de pagamento</label><select id="pc-pagamento"><option value="pix">PIX</option><option value="cartao_credito">Cartão de crédito</option><option value="cartao_debito">Cartão de débito</option><option value="dinheiro">Dinheiro</option></select></div>
+      <div class="fg"><label>Observações</label><textarea id="pc-obs" rows="2"></textarea></div>
+      <div class="modal-foot"><button class="btn btn-ghost" onclick="fechar('m-pedido-cliente')">Cancelar</button><button class="btn btn-red" onclick="salvarPedidoCliente()">Enviar pedido</button></div>
+    </div>
+  </div>
+
   <div id="toast"></div>
 
 
@@ -876,8 +896,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <script src="script.js"></script>
-  <script src="grafico1.js"></script>
-  <script src="grafico2.js"></script>
+
 </body>
 
 </html>
