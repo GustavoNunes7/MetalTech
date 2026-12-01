@@ -117,6 +117,16 @@ const ready = (async () => {
   ensureColumn('pedidos', 'entrega', 'INTEGER');
   ensureColumn('pedidos', 'entregador_id', 'INTEGER REFERENCES usuarios(id)');
   db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_clientes_usuario ON clientes(usuario_id) WHERE usuario_id IS NOT NULL');
+  db.run(`
+    CREATE TABLE IF NOT EXISTS sessoes (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      token_hash  TEXT NOT NULL UNIQUE,
+      usuario_id  INTEGER NOT NULL REFERENCES usuarios(id),
+      expires_at  TEXT NOT NULL,
+      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+  db.run('CREATE INDEX IF NOT EXISTS idx_sessoes_expira ON sessoes(expires_at)');
   db.run('CREATE INDEX IF NOT EXISTS idx_pedidos_created ON pedidos(created_at)');
   db.run('CREATE INDEX IF NOT EXISTS idx_pedidos_cliente ON pedidos(cliente_id)');
   // Salva no disco após criar tabelas e aplicar migrações
