@@ -45,29 +45,31 @@
 
           <div class="login-erro" id="login-erro"></div>
 
-          <div class="loginIpt-btn">
-            <div class="fg">
-              <!-- Caixa de entrada para email -->
+          <form class="loginIpt-btn" id="form-login" onsubmit="event.preventDefault(); fazerLogin();">
+            <div class="fg login-field">
+              <label class="sr-only" for="l-email">E-mail</label>
               <div class="input-icon">
-                <input id="l-email" type="email" placeholder="USUÁRIO"
-                  onkeydown="if (event.key === 'Enter') fazerLogin();" />
+                <input id="l-email" name="email" type="email" placeholder="USUÁRIO"
+                  autocomplete="username" required />
               </div>
-              <br />
             </div>
 
-            <div class="fg">
+            <div class="fg login-field">
+              <label class="sr-only" for="l-senha">Senha</label>
               <div class="senha-icon">
-                <input id="l-senha" type="password" placeholder="••••••"
-                  onkeydown="if (event.key === 'Enter') fazerLogin();" />
+                <input id="l-senha" name="password" type="password" placeholder="••••••"
+                  autocomplete="current-password" required />
+                <button class="toggle-password" id="toggle-password" type="button"
+                  aria-label="Mostrar senha" aria-pressed="false" onclick="alternarVisibilidadeSenha()">
+                  <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                </button>
               </div>
             </div>
 
-            <!-- Botão para fazer login -->
-            <button class="btn btn-entrarLogin" id="btn-login" style="width: 100%; padding: 10px; margin-top: 4px"
-              onclick="fazerLogin()">
+            <button class="btn btn-entrarLogin" id="btn-login" type="submit">
               Entrar
             </button>
-          </div>
+          </form>
         </section>
       </div>
 
