@@ -6,6 +6,7 @@
     <title>MetalTech - Login</title>
 
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css" />
   </head>
 
   <body>
@@ -84,7 +85,7 @@
               style="display: none"
             ></div>
 
-            <div class="loginIpt-btn">
+            <form class="loginIpt-btn cadastro-form" id="form-cadastro" onsubmit="event.preventDefault(); criarLogin();">
 
               <!-- NOME -->
               <div class="fr2">
@@ -218,8 +219,7 @@
                 <label>Senha *</label>
 
                 <div
-                  class="input-icon2"
-                  style="position: relative; display: flex; align-items: center;"
+                  class="input-icon2 password-field"
                 >
 
                   <!-- Adicionado padding-right para a senha não esconder sob o olho -->
@@ -233,41 +233,19 @@
                   <!-- Adicionado z-index para garantir o clique por cima do input -->
                   <button
                     type="button"
-                    id="btn-show-pass"
-                    onclick="togglePassword()"
-                    style="
-                      position: absolute;
-                      right: 10px;
-                      top: 50%;
-                      transform: translateY(-50%);
-                      background: none;
-                      border: none;
-                      cursor: pointer;
-                      font-size: 18px;
-                      z-index: 999;
-                    "
+                    id="btn-show-pass" class="toggle-password"
+                    aria-label="Mostrar senha" aria-pressed="false" onclick="togglePassword()"
                   >
-                    👁️
+                    <i class="fa-regular fa-eye" aria-hidden="true"></i>
                   </button>
 
                 </div>
               </div>
 
               <!-- BOTÃO -->
-              <button
-                class="btn btn-entrarLogin"
-                id="btn-login"
-                style="
-                  width: 100%;
-                  padding: 10px;
-                  margin-top: 10px;
-                "
-                onclick="criarLogin()"
-              >
-                Novo Login
-              </button>
+              <button class="btn btn-entrarLogin" id="btn-login" type="submit">Criar conta</button>
 
-            </div>
+            </form>
 
           </section>
 
@@ -312,21 +290,18 @@
     <!-- Script externo do seu projeto -->
     <script src="cadastro.js"></script>
 
-    <!-- Função de alternar senha baseada nos IDs do seu HTML -->
     <script>
       function togglePassword() {
-        const inputSenha = document.getElementById('l-senha');
-        const botaoOlho = document.getElementById('btn-show-pass');
-        
-        if (inputSenha) {
-          if (inputSenha.type === 'password') {
-            inputSenha.type = 'text';
-            botaoOlho.textContent = '🙈';
-          } else {
-            inputSenha.type = 'password';
-            botaoOlho.textContent = '👁️';
-          }
-        }
+        const campo = document.getElementById('l-senha');
+        const botao = document.getElementById('btn-show-pass');
+        if (!campo || !botao) return;
+        const mostrar = campo.type === 'password';
+        campo.type = mostrar ? 'text' : 'password';
+        botao.setAttribute('aria-label', mostrar ? 'Ocultar senha' : 'Mostrar senha');
+        botao.setAttribute('aria-pressed', String(mostrar));
+        botao.innerHTML = mostrar
+          ? '<i class="fa-regular fa-eye-slash" aria-hidden="true"></i>'
+          : '<i class="fa-regular fa-eye" aria-hidden="true"></i>';
       }
     </script>
 
