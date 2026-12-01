@@ -12,7 +12,8 @@ const PORT = process.env.PORT || 3001 // número da porta do servidor, onde ela 
 
 app.use(cors()) // Libera o acesso externo da API
 app.use(express.json()) // Traduz para que os dados em formato de JSOM , possam ser entendido pelo servidor
-app.use(express.static(path.join(__dirname, 'public'))) //Faz com que a programação se torne público
+app.use(express.static(path.join(__dirname, 'public')))
+app.use('/cliente', express.static(path.join(__dirname, 'Tela Cliente'))) //Faz com que a programação se torne público
 
 
 const { ready } = require('./src/database/sqlite') // importa os dados dentro do banco de dados
