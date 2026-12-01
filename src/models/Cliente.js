@@ -10,6 +10,8 @@ function formatarCliente(row) { //as caracteristicas do login de cliente
     _id:        row.id,
     id:         row.id,
     nome:       row.nome,
+    email:      row.email || null,
+    usuarioId:  row.usuario_id || null,
     telefone:   row.telefone,
     endereco:   JSON.parse(row.endereco || '{}'),
     observacoes: row.observacoes,
@@ -28,18 +30,18 @@ const Cliente = {
     if (busca) {
       const t = `%${busca}%`;
       rows = query(
-        'SELECT * FROM clientes WHERE ativo = 1 AND (nome LIKE ? OR telefone LIKE ?) ORDER BY nome',
-        [t, t]
+        'SELECT c.*, u.email AS email FROM clientes c LEFT JOIN usuarios u ON u.id = c.usuario_id WHERE c.ativo = 1 AND (c.nome LIKE ? OR c.telefone LIKE ? OR u.email LIKE ?) ORDER BY c.nome',
+        [t, t, t]
       );
     } else {
-      rows = query('SELECT * FROM clientes WHERE ativo = 1 ORDER BY nome');
+      rows = query('SELECT c.*, u.email AS email FROM clientes c LEFT JOIN usuarios u ON u.id = c.usuario_id WHERE c.ativo = 1 ORDER BY c.nome');
     }
     return rows.map(formatarCliente);
   },
 
   async findById(id) {
     await ready;
-    return formatarCliente(get('SELECT * FROM clientes WHERE id = ?', [id]));
+    return formatarCliente(get('SELECT c.*, u.email AS email FROM clientes c LEFT JOIN usuarios u ON u.id = c.usuario_id WHERE c.id = ?', [id]));
   },
 
   async create({ nome, telefone, endereco = {}, observacoes = '' }) {
