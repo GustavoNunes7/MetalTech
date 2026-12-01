@@ -1,44 +1,53 @@
-require('dotenv').config() // Requerimento utilizado para funcionar o código dentro do arquivo no Node.js
+require('dotenv').config();
 
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+const fs = require('fs');
 
-const express = require('express') // Requerimento para criar o servidor
-const cors = require('cors') // Requerimento é ativado para que o front-end acesse ou funcione na API
-const path = require('path') // Requerimento dos caminhos dos diretorios
+const app = express();
+const PORT = Number(process.env.PORT) || 3001;
 
+app.disable('x-powered-by');
+app.use(cors());
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, 'public')));
 
-const app = express() // Rota onde vai funcionar o servidor
-const PORT = process.env.PORT || 3001 // número da porta do servidor, onde ela vai rodar
+const { ready } = require('./src/database/sqlite');
+const routes = require('./src/routes/index');
 
+app.get('/teste', (_req, res) => {
+  res.json({ mensagem: 'API da MetalTech funcionando!', status: 'online', porta: PORT });
+});
 
-app.use(cors()) // Libera o acesso externo da API
-app.use(express.json()) // Traduz para que os dados em formato de JSOM , possam ser entendido pelo servidor
-app.use(express.static(path.join(__dirname, 'public'))) //Faz com que a programação se torne público
+app.get('/api/health', (_req, res) => {
+  res.json({ status: 'online', servico: 'FactoryTrack API', timestamp: new Date().toISOString() });
+});
 
+app.use('/api', routes);
 
-const { ready } = require('./src/database/sqlite') // importa os dados dentro do banco de dados
-const routes = require('./src/routes/index') // importa os arquivos e as rotas que serão utilizadas
-//Bloco para poder executar a programação
+app.use('/api/*', (_req, res) => res.status(404).json({ erro: 'Rota da API não encontrada' }));
+
+app.use((err, _req, res, _next) => {
+  console.error('Erro não tratado na API:', err);
+  res.status(500).json({ erro: 'Erro interno do servidor' });
+});
+
 ready.then(() => {
-  app.use('/api', routes) // Local que juntas as rotas da API
-  //
-  app.get('/teste', (req, res) => {
-    res.json({ mensagem: 'API da MetalTech funcionando!', status: 'online', porta: PORT }) // Rota teste que vai testa se o sistema está funcionado ou ligado
-  })
-  //
-  app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html')) //Caso a rota não seja uma API, o usuário vai automaticamente receber "index.html"
-  })
-  // Mostra quando o servidor estiver funcionado ou rodado
-  app.listen(PORT, () => {
-    console.log('=================================')
-    console.log('Servidor rodando na porta ' + PORT)
-    console.log('API: http://localhost:' + PORT + '/api')
-    console.log('Front-end: http://localhost:' + PORT)
-    console.log('=================================')
-  })
-  //Caso ele não funcione , aparecerá a mensagem informando o erro
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log('=================================');
+    console.log('Servidor rodando na porta ' + PORT);
+    console.log('API: http://localhost:' + PORT + '/api');
+    console.log('Front-end: http://localhost:' + PORT);
+    console.log('=================================');
+  });
+  const shutdown = () => server.close(() => process.exit(0));
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }).catch(err => {
-  console.error('Erro ao inicializar banco:', err)
-  process.exit(1) //Encerra a programação
-})
+  console.error('Erro ao inicializar banco:', err);
+  process.exit(1);
+});
 
+module.exports = app;
