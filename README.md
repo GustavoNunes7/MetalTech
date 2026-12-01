@@ -524,3 +524,31 @@ cd MetalTech
 * 👩‍💻 **Giovanna Alves de Almeida**
 * 👩‍💻 **Carina Cristina Teixeira de Souza**
 * 🧑‍💻 **Gustavo Nunes da Silva**</p>
+
+
+---
+
+## Portal do Cliente e painel administrativo
+
+### Acessos
+- Loja / entrada do cliente: `http://localhost:3001/cliente/`
+- Login do sistema: `http://localhost:3001/`
+- Cadastro de conta: `http://localhost:3001/criarConta.html`
+- Saúde da API: `http://localhost:3001/teste`
+
+O cliente cria uma conta com nome, telefone, endereço, e-mail e senha. Após autenticar, acessa catálogo, envia pedidos, acompanha o status e pode atualizar os dados pessoais. Os pedidos do cliente são isolados pela conta autenticada.
+
+### Preparação local
+1. Copie `.env.example` para `.env`.
+2. Gere uma nova chave `JWT_SECRET` forte e configure os dados do administrador inicial.
+3. Execute `npm install`.
+4. Execute `npm run seed` para criar o administrador inicial, sem apagar registros existentes.
+5. Execute `npm start`.
+
+### Painel administrativo
+O Dashboard consulta `/api/dashboard/metrics` e exibe os últimos seis meses de pedidos e faturamento usando os registros reais do banco. A opção de tema claro/escuro é salva no navegador.
+
+### Verificação
+Execute `npm run check` para validar a sintaxe dos principais arquivos JavaScript. O workflow do GitHub Actions repete essa verificação em pushes e pull requests para `main`.
+
+**Segurança:** o antigo arquivo `.env` foi removido do branch principal e agora é ignorado pelo Git. Como a chave anterior já esteve no repositório, substitua-a por uma chave nova e não reutilize a antiga.
