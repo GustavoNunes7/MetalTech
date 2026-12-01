@@ -3,8 +3,7 @@ const API = '/api';
 let cMetais   = [];
 let cClientes = [];
 
-let TOKEN          = localStorage.getItem('pz_token') || '';
-let USUARIO_LOGADO = JSON.parse(localStorage.getItem('pz_usuario') || 'null');
+let USUARIO_LOGADO = null;
 let entregaEmFechamento = null;
 let chartPedidos = null;
 let chartFaturamento = null;
@@ -19,66 +18,71 @@ function atualizarCoresGraficos(){ const cor=getComputedStyle(document.documentE
 async function fazerLogin() {
   const email = document.getElementById('l-email').value.trim();
   const senha = document.getElementById('l-senha').value;
-  const btn   = document.getElementById('btn-login');
-  const erro  = document.getElementById('login-erro');
+  const btn = document.getElementById('btn-login');
+  const erro = document.getElementById('login-erro');
 
-  //valida senha
   if (!email || !senha) {
     erro.style.display = 'block';
-    erro.textContent   = 'Preencha e-mail e senha.';
+    erro.textContent = 'Preencha e-mail e senha.';
     return;
   }
 
-  btn.disabled    = true;
+  btn.disabled = true;
   btn.textContent = 'Entrando...';
   erro.style.display = 'none';
 
-
   try {
-    const res  = await fetch(API + '/auth/login', {
-      method:  'POST',
+    const resposta = await fetch(API + '/auth/login', {
+      method: 'POST',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ email, senha }),
+      body: JSON.stringify({ email, senha })
     });
+    const data = await resposta.json();
+    if (!resposta.ok) throw new Error(data.erro || 'Credenciais inválidas');
 
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.erro || 'Credenciais inválidas');
-
-    TOKEN = data.token;
     USUARIO_LOGADO = data.usuario;
-    localStorage.setItem('pz_token', TOKEN);
-    localStorage.setItem('pz_usuario', JSON.stringify(data.usuario));
-
-    aplicarPerfil(data.usuario);
+    aplicarPerfil(USUARIO_LOGADO);
     document.body.classList.add('logado');
-    if(data.usuario.perfil==='Cliente') ir('cliente');
-
-  } catch (e) {
+    if (USUARIO_LOGADO.perfil === 'Cliente') ir('cliente');
+  } catch (erroLogin) {
     erro.style.display = 'block';
-    erro.textContent   = e.message;
+    erro.textContent = erroLogin.message;
   } finally {
-    btn.disabled    = false;
+    btn.disabled = false;
     btn.textContent = 'Entrar';
   }
 }
 
-
-//limpa o status de armazenamento
-function sair() {
-  TOKEN = '';
+function limparSessaoLocal() {
   USUARIO_LOGADO = null;
-  localStorage.removeItem('pz_token');
-  localStorage.removeItem('pz_usuario');
   document.body.classList.remove('logado');
-  document.getElementById('l-senha').value = '';
 }
 
-//ativa o usuario quando loga
-if (TOKEN && USUARIO_LOGADO) {
-  aplicarPerfil(USUARIO_LOGADO);
-  document.body.classList.add('logado');
-  if(USUARIO_LOGADO.perfil==='Cliente') ir('cliente');
+async function sair() {
+  try {
+    await fetch(API + '/auth/logout', { method: 'POST', credentials: 'same-origin' });
+  } catch (_) {}
+  limparSessaoLocal();
+  const senha = document.getElementById('l-senha');
+  if (senha) senha.value = '';
 }
+
+async function restaurarSessao() {
+  try {
+    const resposta = await fetch(API + '/auth/me', { credentials: 'same-origin' });
+    if (!resposta.ok) return;
+    const data = await resposta.json();
+    USUARIO_LOGADO = data.usuario;
+    aplicarPerfil(USUARIO_LOGADO);
+    document.body.classList.add('logado');
+    if (USUARIO_LOGADO.perfil === 'Cliente') ir('cliente');
+  } catch (erro) {
+    console.warn('Não foi possível restaurar a sessão:', erro);
+  }
+}
+
+restaurarSessao();
 aplicarTema();
 
 //adiicona uma classe para exebição
@@ -118,18 +122,18 @@ function badge(s) {
 async function api(method, url, body) {
   const opts = {
     method,
-    headers: {
-      'Content-Type':  'application/json',
-      'Authorization': `Bearer ${TOKEN}`,
-    },
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' }
   };
-  
-  if (body) opts.body = JSON.stringify(body);
 
-  const res  = await fetch(API + url, opts);
+  if (body !== undefined) opts.body = JSON.stringify(body);
+
+  const res = await fetch(API + url, opts);
   const data = await res.json();
-  //caso de erro de conecção
-  if (res.status === 401) { sair(); throw new Error('Sessão expirada'); }
+  if (res.status === 401) {
+    limparSessaoLocal();
+    throw new Error(data.erro || 'Sessão expirada. Entre novamente.');
+  }
   if (!res.ok) throw new Error(data.erro || 'Erro na requisição');
   return data;
 }
