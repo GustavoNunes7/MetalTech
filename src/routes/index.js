@@ -99,7 +99,9 @@ router.delete('/metais/:id', auth, async (req, res) => {
 
 // Requisição da Json no caminho dos clientes no banco de dados caso dê erro
 router.get('/clientes', auth, async (req, res) => {
-  try { res.json(await Cliente.findAll(req.query.busca)); }
+  try {
+    if (req.usuario.perfil === 'Cliente') return res.status(403).json({ erro: 'Acesso restrito à equipe administrativa' });
+    res.json(await Cliente.findAll(req.query.busca)); }
   catch (e) { res.status(500).json({ erro: e.message }); }
 });
 
@@ -108,6 +110,7 @@ router.get('/clientes', auth, async (req, res) => {
 // Requisição da Json no caminho dos clientes consultando pelo id do cliente caso dê erro
 router.get('/clientes/:id', auth, async (req, res) => {
   try {
+    if (req.usuario.perfil === 'Cliente') return res.status(403).json({ erro: 'Acesso restrito à equipe administrativa' });
     const c = await Cliente.findById(req.params.id);
     if (!c) return res.status(404).json({ erro: 'Cliente não encontrado' });
     res.json(c);
@@ -119,6 +122,7 @@ router.get('/clientes/:id', auth, async (req, res) => {
 // Requisição da Json no caminho dos clientes verificando se foi digitado o Nome e o telefone do cliente
 router.post('/clientes', auth, async (req, res) => {
   try {
+    if (req.usuario.perfil === 'Cliente') return res.status(403).json({ erro: 'Acesso restrito à equipe administrativa' });
     if (!req.body.nome || !req.body.telefone)
       return res.status(400).json({ erro: 'Nome e telefone são obrigatórios' });
     res.status(201).json(await Cliente.create(req.body));
@@ -130,6 +134,7 @@ router.post('/clientes', auth, async (req, res) => {
 // Requisição da Json no caminho dos clientes consultando pelo id do cliente caso dê erro, e tentando atualizar
 router.put('/clientes/:id', auth, async (req, res) => {
   try {
+    if (req.usuario.perfil === 'Cliente') return res.status(403).json({ erro: 'Acesso restrito à equipe administrativa' });
     const c = await Cliente.update(req.params.id, req.body);
     if (!c) return res.status(404).json({ erro: 'Cliente não encontrado' });
     res.json(c);
@@ -140,9 +145,12 @@ router.put('/clientes/:id', auth, async (req, res) => {
 // Requisição da Json no caminho dos clientes consultando pelo id do cliente caso dê erro, e depois deletando o cliente como opção
 router.delete('/clientes/:id', auth, async (req, res) => {
   try {
-    const ok = await Cliente.delete(req.params.id);
-    if (!ok) return res.status(404).json({ erro: 'Cliente não encontrado' });
-    res.json({ mensagem: 'Cliente deletado' });
+    if (req.usuario.perfil !== 'Administrador') return res.status(403).json({ erro: 'Apenas administradores podem inativar clientes' });
+    const cliente = await Cliente.findById(req.params.id);
+    if (!cliente) return res.status(404).json({ erro: 'Cliente não encontrado' });
+    await Cliente.update(req.params.id, { ativo: false });
+    if (cliente.usuarioId) run("UPDATE usuarios SET ativo = 0, updated_at = datetime('now') WHERE id = ?", [cliente.usuarioId]);
+    res.json({ mensagem: 'Cliente e acesso inativados; histórico preservado' });
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });
 
@@ -154,6 +162,7 @@ router.delete('/clientes/:id', auth, async (req, res) => {
 router.get('/pedidos', auth, async (req, res) => {
   try {
     const filtros = {};
+    if (req.usuario.perfil === 'Cliente') return res.status(403).json({ erro: 'Use a rota de seus pedidos' });
     if (req.query.garcom) filtros.garcomId = req.query.garcom;
     res.json(await Pedido.findAll(filtros));
   } catch (e) { res.status(500).json({ erro: e.message }); }
@@ -335,6 +344,7 @@ router.post('/meus-pedidos', auth, async (req, res) => {
   if (!cliente) return res.status(404).json({ erro: 'Cadastro de cliente não encontrado' });
   const { itens, formaPagamento } = req.body || {};
   if (!Array.isArray(itens) || !itens.length || !formaPagamento) return res.status(400).json({ erro: 'Adicione itens e escolha a forma de pagamento' });
+  if (itens.some(i => !['P','M','G'].includes(i.tamanho) || !Number.isInteger(Number(i.quantidade)) || Number(i.quantidade) < 1)) return res.status(400).json({ erro: 'Revise os tamanhos e quantidades dos itens' });
   try {
     const novo = await Pedido.create({ clienteId: cliente.id, itens, formaPagamento, taxaEntrega: 0, troco: 0,
       observacoes: String(req.body.observacoes || ''), origem: 'online' });
