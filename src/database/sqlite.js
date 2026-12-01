@@ -10,6 +10,7 @@ const path      = require('path');
 
 const DB_PATH = process.env.DB_PATH
   || path.join(__dirname, '..', '..', 'metalDados.db');
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 // Módulo singleton — exporta { db, ready }
 // "ready" é uma Promise que resolve quando o banco estiver pronto.
