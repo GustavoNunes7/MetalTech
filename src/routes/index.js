@@ -9,6 +9,7 @@ const Usuario  = require('../models/Usuario');
 const Metal    = require('../models/Metal');
 const Cliente  = require('../models/Cliente');
 const Pedido   = require('../models/Pedido');
+const { query, get, run } = require('../database/sqlite');
 
 // Manipulador de Rotas
 router.post('/auth/login', async (req, res) => {
@@ -20,20 +21,22 @@ router.post('/auth/login', async (req, res) => {
     if (!email || !senha) return res.status(400).json({ erro: 'E-mail e senha são obrigatórios' });
 
     const usuario = await Usuario.findByEmail(email);
-    if (!usuario) return res.status(401).json({ erro: 'Credenciais inválidas' });
+    if (!usuario || usuario.ativo !== 1) return res.status(401).json({ erro: 'Credenciais inválidas' });
 
     const ok = await Usuario.verificarSenha(senha, usuario.senha);
     if (!ok) return res.status(401).json({ erro: 'Credenciais inválidas' });
 
+    if (!process.env.JWT_SECRET) return res.status(500).json({ erro: 'JWT_SECRET não configurado' });
+    const cliente = usuario.perfil === 'Cliente' ? get('SELECT id FROM clientes WHERE usuario_id = ?', [usuario.id]) : null;
     const token = jwt.sign(
-      { id: usuario.id, nome: usuario.nome, email: usuario.email, perfil: usuario.perfil },
+      { id: usuario.id, nome: usuario.nome, email: usuario.email, perfil: usuario.perfil, clienteId: cliente?.id || null },
       process.env.JWT_SECRET,
       { expiresIn: '8h' }
     );
 
 
     // Envia uma resposta do Json  para o Front-end
-    res.json({ token, usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email, perfil: usuario.perfil } });
+    res.json({ token, usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email, perfil: usuario.perfil, clienteId: cliente?.id || null } });
   } catch (e) { res.status(500).json({ erro: e.message }); } 
 
 });
@@ -279,60 +282,87 @@ router.delete('/usuarios/:id', auth, async (req, res) => {
 
 
 router.post('/cadastro', async (req, res) => {
-
   try {
-
-    const {
-      nome,
-      telefone,
-      email,
-      senha,
-      endereco
-    } = req.body;
-
-    if (!nome || !telefone || !email || !senha) {
-      return res.status(400).json({
-        erro: 'Preencha todos os campos obrigatórios'
-      });
+    const { nome, telefone, email, senha, endereco = {} } = req.body || {};
+    if (!nome?.trim() || !telefone?.trim() || !email?.trim() || !senha) {
+      return res.status(400).json({ erro: 'Nome, telefone, e-mail e senha são obrigatórios' });
     }
-
-    const existente =
-      await Usuario.findByEmail(email);
-
-    if (existente) {
-      return res.status(400).json({
-        erro: 'E-mail já cadastrado'
-      });
-    }
-
-    const usuario = await Usuario.create({
-      nome,
-      email,
-      senha,
-      perfil: 'Cliente'
-    });
-
-    const cliente = await Cliente.create({
-      nome,
-      telefone,
-      endereco
-    });
-
-    res.status(201).json({
-      usuario,
-      cliente
-    });
-
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return res.status(400).json({ erro: 'Informe um e-mail válido' });
+    if (String(senha).length < 8) return res.status(400).json({ erro: 'A senha deve ter pelo menos 8 caracteres' });
+    if (await Usuario.findByEmail(email)) return res.status(409).json({ erro: 'E-mail já cadastrado' });
+    const usuario = await Usuario.create({ nome: nome.trim(), email: email.trim().toLowerCase(), senha, perfil: 'Cliente' });
+    const cliente = await Cliente.create({ nome: nome.trim(), telefone: telefone.trim(), endereco });
+    run('UPDATE clientes SET usuario_id = ?, email = ? WHERE id = ?', [usuario.id, usuario.email, cliente.id]);
+    const token = jwt.sign({ id: usuario.id, nome: usuario.nome, email: usuario.email, perfil: 'Cliente', clienteId: cliente.id },
+      process.env.JWT_SECRET, { expiresIn: '8h' });
+    res.status(201).json({ mensagem: 'Conta criada com sucesso', token, usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email, perfil: 'Cliente', clienteId: cliente.id } });
   } catch (e) {
-
-    res.status(500).json({
-      erro: e.message
-    });
-
+    if (e.message?.includes('UNIQUE')) return res.status(409).json({ erro: 'E-mail já cadastrado' });
+    console.error('Erro no cadastro de cliente:', e);
+    res.status(500).json({ erro: 'Não foi possível criar a conta' });
   }
-
 });
 
+router.get('/meus-dados', auth, async (req, res) => {
+  if (req.usuario.perfil !== 'Cliente') return res.status(403).json({ erro: 'Rota exclusiva para clientes' });
+  const cliente = get('SELECT c.*, u.email AS email FROM clientes c LEFT JOIN usuarios u ON u.id = c.usuario_id WHERE c.usuario_id = ?', [req.usuario.id]);
+  if (!cliente) return res.status(404).json({ erro: 'Cadastro de cliente não encontrado' });
+  res.json({ ...cliente, _id: cliente.id, endereco: JSON.parse(cliente.endereco || '{}') });
+});
+
+router.put('/meus-dados', auth, async (req, res) => {
+  if (req.usuario.perfil !== 'Cliente') return res.status(403).json({ erro: 'Rota exclusiva para clientes' });
+  const cliente = get('SELECT * FROM clientes WHERE usuario_id = ?', [req.usuario.id]);
+  if (!cliente) return res.status(404).json({ erro: 'Cadastro de cliente não encontrado' });
+  const { nome, telefone, endereco } = req.body || {};
+  const endAtual = JSON.parse(cliente.endereco || '{}');
+  run(`UPDATE clientes SET nome = ?, telefone = ?, endereco = ?, updated_at = datetime('now') WHERE id = ?`,
+    [String(nome ?? cliente.nome).trim(), String(telefone ?? cliente.telefone).trim(), JSON.stringify(endereco ? { ...endAtual, ...endereco } : endAtual), cliente.id]);
+  const atualizado = get('SELECT c.*, u.email AS email FROM clientes c LEFT JOIN usuarios u ON u.id = c.usuario_id WHERE c.id = ?', [cliente.id]);
+  res.json({ ...atualizado, _id: atualizado.id, endereco: JSON.parse(atualizado.endereco || '{}') });
+});
+
+router.get('/meus-pedidos', auth, async (req, res) => {
+  if (req.usuario.perfil !== 'Cliente') return res.status(403).json({ erro: 'Rota exclusiva para clientes' });
+  const cliente = get('SELECT id FROM clientes WHERE usuario_id = ?', [req.usuario.id]);
+  if (!cliente) return res.status(404).json({ erro: 'Cadastro de cliente não encontrado' });
+  res.json(await Pedido.findAll({ clienteId: cliente.id }));
+});
+
+router.post('/meus-pedidos', auth, async (req, res) => {
+  if (req.usuario.perfil !== 'Cliente') return res.status(403).json({ erro: 'Rota exclusiva para clientes' });
+  const cliente = get('SELECT id FROM clientes WHERE usuario_id = ?', [req.usuario.id]);
+  if (!cliente) return res.status(404).json({ erro: 'Cadastro de cliente não encontrado' });
+  const { itens, formaPagamento } = req.body || {};
+  if (!Array.isArray(itens) || !itens.length || !formaPagamento) return res.status(400).json({ erro: 'Adicione itens e escolha a forma de pagamento' });
+  try {
+    const novo = await Pedido.create({ clienteId: cliente.id, itens, formaPagamento, taxaEntrega: 0, troco: 0,
+      observacoes: String(req.body.observacoes || ''), origem: 'online' });
+    res.status(201).json(novo);
+  } catch (e) { res.status(400).json({ erro: e.message }); }
+});
+
+router.get('/dashboard/metrics', auth, (req, res) => {
+  if (req.usuario.perfil !== 'Administrador') return res.status(403).json({ erro: 'Acesso restrito a Administradores' });
+  const meses = query(`SELECT strftime('%Y-%m', created_at) AS mes, COUNT(*) AS pedidos,
+    ROUND(COALESCE(SUM(total), 0), 2) AS faturamento
+    FROM pedidos WHERE date(created_at) >= date('now', '-5 months', 'start of month')
+    GROUP BY strftime('%Y-%m', created_at) ORDER BY mes`);
+  const mapa = new Map(meses.map(x => [x.mes, x]));
+  const labels = [];
+  const pedidos = [];
+  const faturamento = [];
+  const nomes = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  const agora = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(agora.getFullYear(), agora.getMonth() - i, 1);
+    const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    labels.push(nomes[d.getMonth()] + '/' + String(d.getFullYear()).slice(-2));
+    pedidos.push(Number(mapa.get(key)?.pedidos || 0));
+    faturamento.push(Number(mapa.get(key)?.faturamento || 0));
+  }
+  res.json({ labels, pedidos, faturamento });
+});
 
 // Exportar um objeto de rotas
 module.exports = router;
