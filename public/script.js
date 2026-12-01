@@ -3,6 +3,10 @@ const API = '/api';
 let cMetais   = [];
 let cClientes = [];
 
+// Remove credenciais antigas armazenadas pelo login JWT anterior.
+localStorage.removeItem('pz_token');
+localStorage.removeItem('pz_usuario');
+
 let USUARIO_LOGADO = null;
 let entregaEmFechamento = null;
 let chartPedidos = null;
