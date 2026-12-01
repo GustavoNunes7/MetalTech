@@ -9,12 +9,11 @@ async function criarLogin() {
   if(senha.length<8){mostrarErro('A senha deve possuir pelo menos 8 caracteres.');return;}
   btn.disabled=true;btn.textContent='Criando conta...';erro.style.display='none';
   try{
-    const resposta=await fetch('/api/cadastro',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome,telefone,email,senha,endereco})});
+    const resposta=await fetch('/api/cadastro',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome,telefone,email,senha,endereco})});
     const data=await resposta.json();
     if(!resposta.ok)throw new Error(data.erro||'Não foi possível criar a conta.');
-    if(data.token){localStorage.setItem('pz_token',data.token);localStorage.setItem('pz_usuario',JSON.stringify(data.usuario));}
     alert('Conta criada com sucesso! Você já pode entrar na MetalTech.');
     window.location.href='index.html';
   }catch(e){mostrarErro(e.message);}
-  finally{btn.disabled=false;btn.textContent='Novo Login';}
+  finally{btn.disabled=false;btn.textContent='Criar conta';}
 }
