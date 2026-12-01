@@ -473,13 +473,33 @@ function ir(pg, btn) {
 
 
 function escaparHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+let dadosClienteAtual=null;
+function editarMeusDados(){
+ if(!dadosClienteAtual)return;
+ const e=dadosClienteAtual.endereco||{};
+ const valores={'ec-nome':dadosClienteAtual.nome,'ec-telefone':dadosClienteAtual.telefone,'ec-rua':e.rua,'ec-numero':e.numero,'ec-bairro':e.bairro,'ec-cidade':e.cidade,'ec-cep':e.cep,'ec-complemento':e.complemento};
+ Object.entries(valores).forEach(([id,v])=>{const el=document.getElementById(id);if(el)el.value=v||'';});
+ abrir('m-editar-conta');
+}
+async function salvarMeusDados(){
+ const valor=id=>document.getElementById(id).value.trim();
+ const nome=valor('ec-nome'),telefone=valor('ec-telefone');
+ if(!nome||!telefone){toast('Nome e telefone são obrigatórios.','err');return;}
+ try{
+  await api('PUT','/meus-dados',{nome,telefone,endereco:{rua:valor('ec-rua'),numero:valor('ec-numero'),bairro:valor('ec-bairro'),cidade:valor('ec-cidade'),cep:valor('ec-cep'),complemento:valor('ec-complemento')}});
+  fechar('m-editar-conta');toast('Cadastro atualizado.');carregarAreaCliente();
+ }catch(e){toast('Não foi possível atualizar: '+e.message,'err');}
+}
+
 async function carregarAreaCliente(){
  try{
   const [metais,pedidos,cliente]=await Promise.all([api('GET','/metais'),api('GET','/meus-pedidos'),api('GET','/meus-dados')]);
   cMetais=metais;
+  dadosClienteAtual=cliente;
   const boas=document.getElementById('cliente-boasvindas');if(boas)boas.textContent='Olá, '+cliente.nome+'! Faça pedidos e acompanhe cada etapa.';
   const dados=document.getElementById('cliente-dados');
-  if(dados)dados.innerHTML='<div class="customer-account-grid"><div><small>Nome</small><strong>'+escaparHtml(cliente.nome)+'</strong></div><div><small>E-mail</small><strong>'+escaparHtml(cliente.email||USUARIO_LOGADO?.email||'—')+'</strong></div><div><small>Telefone</small><strong>'+escaparHtml(cliente.telefone||'—')+'</strong></div><div><small>Endereço</small><strong>'+escaparHtml([cliente.endereco?.rua,cliente.endereco?.numero,cliente.endereco?.bairro,cliente.endereco?.cidade,cliente.endereco?.cep].filter(Boolean).join(', ')||'Não informado')+'</strong></div></div>';
+  if(dados)dados.innerHTML='<div class="customer-account-head"><strong>Seus dados de cadastro</strong><button class="btn btn-ghost btn-sm" onclick="editarMeusDados()">✏️ Editar cadastro</button></div><div class="customer-account-grid"><div><small>Nome</small><strong>'+escaparHtml(cliente.nome)+'</strong></div><div><small>E-mail</small><strong>'+escaparHtml(cliente.email||USUARIO_LOGADO?.email||'—')+'</strong></div><div><small>Telefone</small><strong>'+escaparHtml(cliente.telefone||'—')+'</strong></div><div><small>Endereço</small><strong>'+escaparHtml([cliente.endereco?.rua,cliente.endereco?.numero,cliente.endereco?.bairro,cliente.endereco?.cidade,cliente.endereco?.cep].filter(Boolean).join(', ')||'Não informado')+'</strong></div></div>';
   const cat=document.getElementById('catalogo-cliente');if(cat)cat.innerHTML=metais.filter(m=>m.disponivel).map(m=>'<div class="mini-row"><strong>'+escaparHtml(m.nome)+'</strong><span>'+R$(m.precos?.G)+'</span></div>').join('')||'<div class="empty">Nenhum metal disponível.</div>';
   const lista=document.getElementById('lista-pedidos-cliente');if(lista)lista.innerHTML=pedidos.map(p=>'<div class="mini-row"><div><strong>Pedido #'+String(p.numeroPedido||p._id).padStart(3,'0')+'</strong><div class="mc">'+new Date(p.createdAt).toLocaleString('pt-BR')+' · '+p.itens.map(i=>i.quantidade+'x '+escaparHtml(i.nomeMetal)+' ('+i.tamanho+')').join(', ')+'</div></div><div>'+badge(p.status)+'<br><strong>'+R$(p.total)+'</strong></div></div>').join('')||'<div class="empty">Você ainda não fez pedidos.</div>';
  }catch(e){toast('Não foi possível carregar sua área: '+e.message,'err');}
