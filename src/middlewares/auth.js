@@ -1,23 +1,18 @@
-const jwt = require('jsonwebtoken');
-//cria a constante que chama o 'jsonwebtoken'
+// Autenticação por sessão tradicional armazenada no SQLite.
+// O navegador recebe apenas um cookie HttpOnly; o identificador bruto nunca é salvo no banco.
+const sessoes = require('../services/sessionService');
 
-//essa função autentifica o json
 function autenticar(req, res, next) {
-  const authHeader = req.headers['authorization'];
-  const token      = authHeader && authHeader.split(' ')[1];
+  const identificador = sessoes.lerCookie(req);
+  const usuario = identificador ? sessoes.buscar(identificador) : null;
 
-  if (!token) {
-    return res.status(401).json({ erro: 'Token não fornecido. Faça login.' });
+  if (!usuario) {
+    return res.status(401).json({ erro: 'Sessão não encontrada ou expirada. Faça login novamente.' });
   }
 
-  try {
-    const payload  = jwt.verify(token, process.env.JWT_SECRET);
-    req.usuario    = payload;
-    next();
-  } catch (erro) {
-    return res.status(401).json({ erro: 'Token inválido ou expirado.' });
-  }
+  req.usuario = usuario;
+  req.sessionId = identificador;
+  next();
 }
 
 module.exports = autenticar;
-//essa parte meio que "nomeia" esse codigo para autenticação
