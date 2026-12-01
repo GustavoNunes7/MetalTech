@@ -1,8 +1,8 @@
 // Importar frameworks
 const express  = require('express');
-const jwt      = require('jsonwebtoken');
 const router   = express.Router();
 const auth     = require('../middlewares/auth');
+const authController = require('../controllers/authController');
 
 // Caminho para os Models JS
 const Usuario  = require('../models/Usuario');
@@ -12,34 +12,9 @@ const Pedido   = require('../models/Pedido');
 const { query, get, run } = require('../database/sqlite');
 
 // Manipulador de Rotas
-router.post('/auth/login', async (req, res) => {
-
-
-  // Verificação do email e da senha para caso o código tem um problema
-  try { // Caso dê erro no código
-    const { email, senha } = req.body;
-    if (!email || !senha) return res.status(400).json({ erro: 'E-mail e senha são obrigatórios' });
-
-    const usuario = await Usuario.findByEmail(email);
-    if (!usuario || usuario.ativo !== 1) return res.status(401).json({ erro: 'Credenciais inválidas' });
-
-    const ok = await Usuario.verificarSenha(senha, usuario.senha);
-    if (!ok) return res.status(401).json({ erro: 'Credenciais inválidas' });
-
-    if (!process.env.JWT_SECRET) return res.status(500).json({ erro: 'JWT_SECRET não configurado' });
-    const cliente = usuario.perfil === 'Cliente' ? get('SELECT id FROM clientes WHERE usuario_id = ?', [usuario.id]) : null;
-    const token = jwt.sign(
-      { id: usuario.id, nome: usuario.nome, email: usuario.email, perfil: usuario.perfil, clienteId: cliente?.id || null },
-      process.env.JWT_SECRET,
-      { expiresIn: '8h' }
-    );
-
-
-    // Envia uma resposta do Json  para o Front-end
-    res.json({ token, usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email, perfil: usuario.perfil, clienteId: cliente?.id || null } });
-  } catch (e) { res.status(500).json({ erro: e.message }); } 
-
-});
+router.post('/auth/login', authController.login);
+router.get('/auth/me', auth, authController.me);
+router.post('/auth/logout', authController.logout);
 
 
 //  Requisição da Json no Caminho das metais no banco de dados caso dê erro
@@ -297,27 +272,7 @@ router.delete('/usuarios/:id', auth, async (req, res) => {
 });
 
 
-router.post('/cadastro', async (req, res) => {
-  try {
-    const { nome, telefone, email, senha, endereco = {} } = req.body || {};
-    if (!nome?.trim() || !telefone?.trim() || !email?.trim() || !senha) {
-      return res.status(400).json({ erro: 'Nome, telefone, e-mail e senha são obrigatórios' });
-    }
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return res.status(400).json({ erro: 'Informe um e-mail válido' });
-    if (String(senha).length < 8) return res.status(400).json({ erro: 'A senha deve ter pelo menos 8 caracteres' });
-    if (await Usuario.findByEmail(email)) return res.status(409).json({ erro: 'E-mail já cadastrado' });
-    const usuario = await Usuario.create({ nome: nome.trim(), email: email.trim().toLowerCase(), senha, perfil: 'Cliente' });
-    const cliente = await Cliente.create({ nome: nome.trim(), telefone: telefone.trim(), endereco });
-    run('UPDATE clientes SET usuario_id = ?, email = ? WHERE id = ?', [usuario.id, usuario.email, cliente.id]);
-    const token = jwt.sign({ id: usuario.id, nome: usuario.nome, email: usuario.email, perfil: 'Cliente', clienteId: cliente.id },
-      process.env.JWT_SECRET, { expiresIn: '8h' });
-    res.status(201).json({ mensagem: 'Conta criada com sucesso', token, usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email, perfil: 'Cliente', clienteId: cliente.id } });
-  } catch (e) {
-    if (e.message?.includes('UNIQUE')) return res.status(409).json({ erro: 'E-mail já cadastrado' });
-    console.error('Erro no cadastro de cliente:', e);
-    res.status(500).json({ erro: 'Não foi possível criar a conta' });
-  }
-});
+router.post('/cadastro', authController.cadastro);
 
 router.get('/meus-dados', auth, async (req, res) => {
   if (req.usuario.perfil !== 'Cliente') return res.status(403).json({ erro: 'Rota exclusiva para clientes' });
