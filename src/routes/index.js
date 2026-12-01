@@ -20,7 +20,8 @@ router.post('/auth/login', async (req, res) => {
     if (!email || !senha) return res.status(400).json({ erro: 'E-mail e senha são obrigatórios' });
 
     const usuario = await Usuario.findByEmail(email);
-    if (!usuario) return res.status(401).json({ erro: 'Credenciais inválidas' });
+    if (!usuario || usuario.ativo !== 1) return res.status(401).json({ erro: 'Credenciais inválidas ou usuário inativo' });
+    if (!process.env.JWT_SECRET) return res.status(500).json({ erro: 'JWT_SECRET não configurado no servidor' });
 
     const ok = await Usuario.verificarSenha(senha, usuario.senha);
     if (!ok) return res.status(401).json({ erro: 'Credenciais inválidas' });
@@ -60,8 +61,8 @@ router.get('/metais/:id', auth, async (req, res) => {
 // Requisição da Json no caminho das metais verificando se foi digitado o Nome e composição do metal
 router.post('/metais', auth, async (req, res) => {
   try {
-    if (!req.body.nome == '')
-      return res.status(400).json({ erro: 'Nome é obrigatórios' });
+    if (!req.body.nome || !String(req.body.nome).trim())
+      return res.status(400).json({ erro: 'Nome é obrigatório' });
     res.status(201).json(await Metal.create(req.body));
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });
@@ -152,6 +153,7 @@ router.get('/pedidos', auth, async (req, res) => {
   try {
     const filtros = {};
     if (req.query.garcom) filtros.garcomId = req.query.garcom;
+    if (req.query.entregador) filtros.entregadorId = req.query.entregador;
     res.json(await Pedido.findAll(filtros));
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });
@@ -331,6 +333,176 @@ router.post('/cadastro', async (req, res) => {
 
   }
 
+});
+
+
+
+/* ============================================================
+ * FACTORYTRACK — Produtos e Ordens de Produção
+ * ============================================================ */
+const { query, get, run, transaction } = require('../database/sqlite');
+
+const STATUS_PRODUCAO = ['Aguardando Produção', 'Em Produção', 'Finalizado'];
+const ehAdmin = req => req.usuario?.perfil === 'Administrador';
+
+function formatarOrdem(row) {
+  return {
+    id: row.id,
+    _id: row.id,
+    numero: row.numero,
+    cliente: row.cliente,
+    produtoId: row.produto_id,
+    produto: row.produto_nome,
+    quantidade: row.quantidade,
+    prazo: row.prazo,
+    status: row.status,
+    observacoes: row.observacoes,
+    criadoPor: row.criado_por,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    dataInicio: row.data_inicio,
+    dataFinalizacao: row.data_finalizacao
+  };
+}
+
+router.get('/auth/me', auth, async (req, res) => {
+  try {
+    const usuario = await Usuario.findById(req.usuario.id);
+    if (!usuario || !usuario.ativo) return res.status(401).json({ erro: 'Usuário inativo ou inexistente' });
+    res.json({ usuario });
+  } catch (e) { res.status(500).json({ erro: 'Não foi possível validar a sessão' }); }
+});
+
+// Catálogo de produtos industriais.
+router.get('/produtos', auth, (_req, res) => {
+  const rows = query('SELECT id, nome, descricao, unidade, ativo, created_at, updated_at FROM produtos WHERE ativo = 1 ORDER BY nome');
+  res.json(rows.map(p => ({ ...p, _id: p.id, ativo: p.ativo === 1 })));
+});
+
+router.get('/produtos/:id', auth, (req, res) => {
+  const p = get('SELECT id, nome, descricao, unidade, ativo, created_at, updated_at FROM produtos WHERE id = ?', [req.params.id]);
+  if (!p || !p.ativo) return res.status(404).json({ erro: 'Produto não encontrado' });
+  res.json({ ...p, _id: p.id, ativo: p.ativo === 1 });
+});
+
+router.post('/produtos', auth, (req, res) => {
+  const { nome, descricao = '', unidade = 'un' } = req.body || {};
+  if (!nome || !String(nome).trim()) return res.status(400).json({ erro: 'Nome do produto é obrigatório' });
+  if (!ehAdmin(req)) return res.status(403).json({ erro: 'Apenas administradores podem cadastrar produtos' });
+  try {
+    const result = run('INSERT INTO produtos (nome, descricao, unidade) VALUES (?, ?, ?)', [String(nome).trim(), String(descricao), String(unidade).trim() || 'un']);
+    const p = get('SELECT * FROM produtos WHERE id = ?', [result.lastInsertRowid]);
+    res.status(201).json({ ...p, _id: p.id, ativo: true });
+  } catch (e) { res.status(400).json({ erro: 'Não foi possível cadastrar o produto' }); }
+});
+
+router.put('/produtos/:id', auth, (req, res) => {
+  if (!ehAdmin(req)) return res.status(403).json({ erro: 'Apenas administradores podem alterar produtos' });
+  const atual = get('SELECT * FROM produtos WHERE id = ?', [req.params.id]);
+  if (!atual) return res.status(404).json({ erro: 'Produto não encontrado' });
+  const { nome = atual.nome, descricao = atual.descricao, unidade = atual.unidade, ativo = atual.ativo } = req.body || {};
+  if (!String(nome).trim()) return res.status(400).json({ erro: 'Nome do produto é obrigatório' });
+  run("UPDATE produtos SET nome = ?, descricao = ?, unidade = ?, ativo = ?, updated_at = datetime('now') WHERE id = ?",
+    [String(nome).trim(), String(descricao), String(unidade), ativo ? 1 : 0, req.params.id]);
+  const p = get('SELECT * FROM produtos WHERE id = ?', [req.params.id]);
+  res.json({ ...p, _id: p.id, ativo: p.ativo === 1 });
+});
+
+router.delete('/produtos/:id', auth, (req, res) => {
+  if (!ehAdmin(req)) return res.status(403).json({ erro: 'Apenas administradores podem inativar produtos' });
+  const p = get('SELECT id FROM produtos WHERE id = ?', [req.params.id]);
+  if (!p) return res.status(404).json({ erro: 'Produto não encontrado' });
+  run("UPDATE produtos SET ativo = 0, updated_at = datetime('now') WHERE id = ?", [req.params.id]);
+  res.json({ mensagem: 'Produto inativado' });
+});
+
+// Lista com filtros e detalhes; histórico é consultado separadamente.
+router.get('/ordens-producao', auth, (req, res) => {
+  const filtros = [];
+  const params = [];
+  if (req.query.status) {
+    if (!STATUS_PRODUCAO.includes(req.query.status)) return res.status(400).json({ erro: 'Filtro de status inválido' });
+    filtros.push('o.status = ?'); params.push(req.query.status);
+  }
+  if (req.query.busca) {
+    filtros.push('(o.numero LIKE ? OR o.cliente LIKE ? OR o.produto_nome LIKE ?)');
+    const termo = '%' + String(req.query.busca).trim() + '%';
+    params.push(termo, termo, termo);
+  }
+  const where = filtros.length ? 'WHERE ' + filtros.join(' AND ') : '';
+  const rows = query(`SELECT o.* FROM ordens_producao o ${where} ORDER BY CASE WHEN o.status = 'Finalizado' THEN 1 ELSE 0 END, o.prazo ASC, o.created_at DESC`, params);
+  res.json(rows.map(formatarOrdem));
+});
+
+router.get('/ordens-producao/:id', auth, (req, res) => {
+  const row = get('SELECT * FROM ordens_producao WHERE id = ?', [req.params.id]);
+  if (!row) return res.status(404).json({ erro: 'Ordem de produção não encontrada' });
+  res.json(formatarOrdem(row));
+});
+
+router.post('/ordens-producao', auth, (req, res) => {
+  const { cliente, produtoId, produto, quantidade, prazo, observacoes = '' } = req.body || {};
+  const qtd = Number(quantidade);
+  if (!cliente || !String(cliente).trim()) return res.status(400).json({ erro: 'Cliente é obrigatório' });
+  if (!Number.isInteger(Number(produtoId)) && !produto) return res.status(400).json({ erro: 'Selecione um produto cadastrado' });
+  if (!Number.isInteger(qtd) || qtd < 1) return res.status(400).json({ erro: 'Quantidade deve ser um número inteiro maior que zero' });
+  if (!prazo || Number.isNaN(Date.parse(prazo))) return res.status(400).json({ erro: 'Prazo válido é obrigatório' });
+  const catalogo = produtoId ? get('SELECT * FROM produtos WHERE id = ? AND ativo = 1', [produtoId]) : null;
+  if (produtoId && !catalogo) return res.status(400).json({ erro: 'Produto não encontrado ou inativo' });
+  if (!catalogo && produto) return res.status(400).json({ erro: 'Cadastre o produto no catálogo antes de criar a ordem' });
+  try {
+    const result = transaction(() => {
+      const ultimo = get('SELECT COALESCE(MAX(id), 0) + 1 AS proximo FROM ordens_producao').proximo;
+      const numero = 'OP-' + String(ultimo).padStart(6, '0');
+      const nomeProduto = catalogo.nome;
+      const insert = run(`INSERT INTO ordens_producao (numero, cliente, produto_id, produto_nome, quantidade, prazo, observacoes, criado_por)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [numero, String(cliente).trim(), catalogo.id, nomeProduto, qtd, new Date(prazo).toISOString(), String(observacoes), req.usuario.id]);
+      run(`INSERT INTO historico_ordens (ordem_id, status_anterior, status_novo, alterado_por, observacao)
+        VALUES (?, NULL, ?, ?, ?)`, [insert.lastInsertRowid, 'Aguardando Produção', req.usuario.id, 'Ordem criada']);
+      return insert.lastInsertRowid;
+    });
+    const row = get('SELECT * FROM ordens_producao WHERE id = ?', [result]);
+    res.status(201).json(formatarOrdem(row));
+  } catch (e) {
+    console.error('Falha ao criar ordem:', e);
+    res.status(500).json({ erro: 'Não foi possível registrar a ordem de produção' });
+  }
+});
+
+router.patch('/ordens-producao/:id/status', auth, (req, res) => {
+  const { status, observacao = '' } = req.body || {};
+  if (!STATUS_PRODUCAO.includes(status)) return res.status(400).json({ erro: 'Status inválido' });
+  const atual = get('SELECT * FROM ordens_producao WHERE id = ?', [req.params.id]);
+  if (!atual) return res.status(404).json({ erro: 'Ordem de produção não encontrada' });
+  if (atual.status === 'Finalizado' && status !== 'Finalizado') {
+    return res.status(409).json({ erro: 'Uma ordem finalizada não pode voltar para produção' });
+  }
+  const ordemId = Number(req.params.id);
+  try {
+    transaction(() => {
+      run(`UPDATE ordens_producao SET status = ?, updated_at = datetime('now'),
+        data_inicio = CASE WHEN ? = 'Em Produção' AND data_inicio IS NULL THEN datetime('now') ELSE data_inicio END,
+        data_finalizacao = CASE WHEN ? = 'Finalizado' THEN datetime('now') ELSE data_finalizacao END
+        WHERE id = ?`, [status, status, status, ordemId]);
+      run(`INSERT INTO historico_ordens (ordem_id, status_anterior, status_novo, alterado_por, observacao)
+        VALUES (?, ?, ?, ?, ?)`, [ordemId, atual.status, status, req.usuario.id, String(observacao)]);
+    });
+    res.json(formatarOrdem(get('SELECT * FROM ordens_producao WHERE id = ?', [ordemId])));
+  } catch (e) {
+    console.error('Falha ao atualizar status:', e);
+    res.status(500).json({ erro: 'Não foi possível atualizar o status da ordem' });
+  }
+});
+
+router.get('/ordens-producao/:id/historico', auth, (req, res) => {
+  const existe = get('SELECT id FROM ordens_producao WHERE id = ?', [req.params.id]);
+  if (!existe) return res.status(404).json({ erro: 'Ordem de produção não encontrada' });
+  const rows = query(`SELECT h.id, h.status_anterior AS statusAnterior, h.status_novo AS statusNovo,
+    h.observacao, h.created_at AS createdAt, u.nome AS usuario
+    FROM historico_ordens h LEFT JOIN usuarios u ON u.id = h.alterado_por
+    WHERE h.ordem_id = ? ORDER BY h.created_at DESC, h.id DESC`, [req.params.id]);
+  res.json(rows);
 });
 
 
