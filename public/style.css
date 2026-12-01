@@ -961,3 +961,27 @@ select option { background: var(--surf2); } /*Menus suspensos*/
 
 
 
+
+:root{color-scheme:dark}
+:root[data-theme="light"]{color-scheme:light;--bg:#f3f5f8;--surf:#fff;--surf2:#e9edf2;--border:#d8dee8;--text:#202938;--muted:#667085;--stat:#fff}
+:root[data-theme="light"] body{background:var(--bg);color:var(--text)}
+:root[data-theme="light"] .card,:root[data-theme="light"] .modal,:root[data-theme="light"] .entrega-card{background:var(--surf);color:var(--text);border-color:var(--border)}
+:root[data-theme="light"] h2,:root[data-theme="light"] .pg-header h2{color:var(--text)}
+:root[data-theme="light"] input,:root[data-theme="light"] select,:root[data-theme="light"] textarea{background:#fff;color:#202938;border-color:#cbd3df}
+:root[data-theme="light"] table th{background:#edf1f6;color:#344054}
+:root[data-theme="light"] table td{border-color:#e4e7ec;color:#344054}
+.btn{min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;font-weight:600;transition:transform .15s,filter .15s}
+.btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.modal{max-height:90vh;overflow:auto;border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.35);padding:22px}
+.modal h3{margin-bottom:16px}
+.modal-foot{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:18px}
+.modal-foot .btn{min-width:110px}
+.modal input,.modal select,.modal textarea{width:100%;min-height:40px;border-radius:8px;padding:9px 11px}
+.container-graficos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:20px 14px}
+.grafico1,.grafico2{width:100%;min-width:0;height:320px;background:var(--surf);border:1px solid var(--border)}
+.customer-account-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.customer-account-grid div{display:flex;flex-direction:column;gap:5px;padding:12px;background:var(--surf2);border-radius:9px;min-width:0}
+.customer-account-grid small{color:var(--muted)}
+.customer-account-grid strong{overflow-wrap:anywhere}
+#pg-cliente .pg-body{display:grid;gap:16px}
+@media(max-width:768px){.container-graficos{grid-template-columns:1fr}.grafico1,.grafico2{height:260px}.modal-foot{flex-direction:column-reverse}.modal-foot .btn{width:100%}}
