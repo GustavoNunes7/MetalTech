@@ -985,3 +985,5 @@ select option { background: var(--surf2); } /*Menus suspensos*/
 .customer-account-grid strong{overflow-wrap:anywhere}
 #pg-cliente .pg-body{display:grid;gap:16px}
 @media(max-width:768px){.container-graficos{grid-template-columns:1fr}.grafico1,.grafico2{height:260px}.modal-foot{flex-direction:column-reverse}.modal-foot .btn{width:100%}}
+
+.customer-account-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
