@@ -1154,3 +1154,18 @@ async function deletarMetal(id, nome) {
     toast('Erro: ' + e.message, 'err');
   }
 }
+
+// Alterna a visualização da senha no formulário de login.
+function alternarVisibilidadeSenha() {
+  const campo = document.getElementById('l-senha');
+  const botao = document.getElementById('toggle-password');
+  if (!campo || !botao) return;
+
+  const mostrar = campo.type === 'password';
+  campo.type = mostrar ? 'text' : 'password';
+  botao.setAttribute('aria-label', mostrar ? 'Ocultar senha' : 'Mostrar senha');
+  botao.setAttribute('aria-pressed', String(mostrar));
+  botao.innerHTML = mostrar
+    ? '<i class="fa-regular fa-eye-slash" aria-hidden="true"></i>'
+    : '<i class="fa-regular fa-eye" aria-hidden="true"></i>';
+}
