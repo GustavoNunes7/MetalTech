@@ -63,6 +63,7 @@ router.get('/metais/:id', auth, async (req, res) => {
 // Requisição da Json no caminho das metais verificando se foi digitado o Nome e composição do metal
 router.post('/metais', auth, async (req, res) => {
   try {
+    if (req.usuario.perfil !== 'Administrador') return res.status(403).json({ erro: 'Apenas administradores podem cadastrar metais' });
     if (!req.body.nome == '')
       return res.status(400).json({ erro: 'Nome é obrigatórios' });
     res.status(201).json(await Metal.create(req.body));
@@ -75,6 +76,7 @@ router.post('/metais', auth, async (req, res) => {
 // Requisição da Json no caminho das metais consultando pelo id da Metal caso dê erro, e tentando atualizar
 router.put('/metais/:id', auth, async (req, res) => {
   try {
+    if (req.usuario.perfil !== 'Administrador') return res.status(403).json({ erro: 'Apenas administradores podem alterar metais' });
     // CORREÇÃO: Mudado de 'Metais.update' para 'Metal.update' (no singular)
     const p = await Metal.update(req.params.id, req.body);
     if (!p) return res.status(404).json({ erro: 'Metal não encontrada' });
@@ -88,6 +90,7 @@ router.put('/metais/:id', auth, async (req, res) => {
 // Requisição da Json no caminho das metais consultando pelo id da Metais caso dê erro, e depois deletando a metal como opção
 router.delete('/metais/:id', auth, async (req, res) => {
   try {
+    if (req.usuario.perfil !== 'Administrador') return res.status(403).json({ erro: 'Apenas administradores podem excluir metais' });
     const ok = await Metal.delete(req.params.id);
     if (!ok) return res.status(404).json({ erro: 'Metal não encontrada' });
     res.json({ mensagem: 'Metal deletada' });
@@ -173,6 +176,7 @@ router.get('/pedidos', auth, async (req, res) => {
 // Requisição da Json no caminho dos pedidos consultando pelo id do pedido caso dê erro
 router.get('/pedidos/:id', auth, async (req, res) => {
   try {
+    if (req.usuario.perfil === 'Cliente') return res.status(403).json({ erro: 'Use a rota de seus pedidos' });
     const p = await Pedido.findById(req.params.id);
     if (!p) return res.status(404).json({ erro: 'Pedido não encontrado' });
     res.json(p);
@@ -184,6 +188,7 @@ router.get('/pedidos/:id', auth, async (req, res) => {
 // Requisição da Json no caminho dos clientes verificando se foi digitado o Nome ddo cliente, os itens e a forma de pagamento
 router.post('/pedidos', auth, async (req, res) => {
   try {
+    if (req.usuario.perfil === 'Cliente') return res.status(403).json({ erro: 'Use a rota de criação de pedidos da sua conta' });
     const { cliente, itens, formaPagamento } = req.body;
     if (!cliente || !itens?.length || !formaPagamento)
       return res.status(400).json({ erro: 'cliente, itens e formaPagamento são obrigatórios' });
@@ -214,6 +219,7 @@ router.post('/pedidos', auth, async (req, res) => {
 // Atualizar parcialmente o status de um pedido específico. 
 router.patch('/pedidos/:id/status', auth, async (req, res) => {
   try {
+    if (req.usuario.perfil === 'Cliente') return res.status(403).json({ erro: 'Clientes não podem alterar o status de pedidos' });
     const validos = ['recebido','em_preparo','saiu_entrega','entregue','cancelado'];
     if (!validos.includes(req.body.status))
       return res.status(400).json({ erro: 'Status inválido' });
@@ -229,6 +235,7 @@ router.patch('/pedidos/:id/status', auth, async (req, res) => {
 
 router.delete('/pedidos/:id', auth, async (req, res) => {
   try {
+    if (req.usuario.perfil !== 'Administrador') return res.status(403).json({ erro: 'Apenas administradores podem excluir pedidos' });
     const ok = await Pedido.delete(req.params.id);
     if (!ok) return res.status(404).json({ erro: 'Pedido não encontrado' });
     res.json({ mensagem: 'Pedido deletado' });
