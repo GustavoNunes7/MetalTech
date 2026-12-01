@@ -53,13 +53,18 @@ function formatarPedido(row, itens = []) {
 const Pedido = {
   //seleciona pedidos
 
-  async findAll({ entregadorId } = {}) {
+  async findAll({ entregadorId, garcomId } = {}) {
     await ready;
     let rows;
     if (entregadorId) {
       rows = query(
         `${SELECT_PEDIDO} WHERE p.entregador_id = ? ORDER BY p.created_at DESC`,
         [entregadorId]
+      );
+    } else if (garcomId) {
+      rows = query(
+        `${SELECT_PEDIDO} WHERE p.garcom_id = ? ORDER BY p.created_at DESC`,
+        [garcomId]
       );
     } else {
       rows = query(`${SELECT_PEDIDO} ORDER BY p.created_at DESC`);
@@ -91,6 +96,7 @@ const Pedido = {
     entrega = null,
     origem = "balcao",
     entregadorId = null,
+    garcomId = null,
   }) {
     await ready;
     //cria pedidos de metais
@@ -125,8 +131,8 @@ const Pedido = {
       `
   INSERT INTO pedidos
     (numero_pedido, cliente_id, subtotal, taxa_entrega, total,
-     forma_pagamento, troco, observacoes, origem)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     forma_pagamento, troco, observacoes, origem, entrega, entregador_id, garcom_id)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `,
       [
         numeroPedido,
@@ -138,6 +144,9 @@ const Pedido = {
         troco || 0,
         observacoes,
         origem,
+        entrega,
+        entregadorId,
+        garcomId,
       ]
     );
 
