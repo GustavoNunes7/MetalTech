@@ -1,16 +1,17 @@
 {
-  "name": "sistema_metaltech",
-  "version": "2.0.0",
-  "description": "Sistema de pizzaria com SQLite (sql.js)",
+  "name": "factorytrack-metaltech",
+  "version": "2.1.0",
+  "private": true,
+  "description": "API REST do FactoryTrack - Gestão de Ordens de Produção",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "seed": "node seed.js"
+    "seed": "node seed.js",
+    "check": "node --check index.js && node --check src/routes/index.js && node --check src/database/sqlite.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
-    "chart.js": "^4.5.1",
     "cors": "^2.8.5",
     "dotenv": "^16.0.3",
     "express": "^4.22.1",
