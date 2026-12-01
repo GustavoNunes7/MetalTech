@@ -1,4 +1,4 @@
-require('dotenv').config() // Requerimento utilizado para funcionar o código dentro do arquivo no Node.js
+require('dotenv').config({ path: require('path').join(__dirname, '.env') }) // Carrega o .env da pasta do projeto, independentemente do diretório de execução
 
 
 const express = require('express') // Requerimento para criar o servidor
