@@ -6,6 +6,12 @@ let cClientes = [];
 let TOKEN          = localStorage.getItem('pz_token') || '';
 let USUARIO_LOGADO = JSON.parse(localStorage.getItem('pz_usuario') || 'null');
 let entregaEmFechamento = null;
+let chartPedidos = null;
+let chartFaturamento = null;
+function aplicarTema() { const tema=localStorage.getItem('metaltech_tema')||'dark'; document.documentElement.dataset.theme=tema; const b=document.getElementById('btn-theme'); if(b)b.textContent=tema==='dark'?'☀️ Tema claro':'🌙 Tema escuro'; }
+function alternarTema() { localStorage.setItem('metaltech_tema',(localStorage.getItem('metaltech_tema')||'dark')==='dark'?'light':'dark'); aplicarTema(); if(chartPedidos&&chartFaturamento)atualizarCoresGraficos(); }
+function atualizarCoresGraficos(){ const cor=getComputedStyle(document.documentElement).getPropertyValue('--text').trim()||'#f0f0f0'; [chartPedidos,chartFaturamento].filter(Boolean).forEach(c=>{c.options.plugins.legend.labels.color=cor;c.options.scales.x.ticks.color=cor;c.options.scales.y.ticks.color=cor;c.update();}); }
+
 //essas linhas a cima criam boa parte das variaveis
 
 
@@ -45,6 +51,7 @@ async function fazerLogin() {
 
     aplicarPerfil(data.usuario);
     document.body.classList.add('logado');
+    if(data.usuario.perfil==='Cliente') ir('cliente');
 
   } catch (e) {
     erro.style.display = 'block';
@@ -70,7 +77,9 @@ function sair() {
 if (TOKEN && USUARIO_LOGADO) {
   aplicarPerfil(USUARIO_LOGADO);
   document.body.classList.add('logado');
+  if(USUARIO_LOGADO.perfil==='Cliente') ir('cliente');
 }
+aplicarTema();
 
 //adiicona uma classe para exebição
 
@@ -133,6 +142,8 @@ function aplicarPerfil(usuario) {
   const perfil  = usuario.perfil;
   const isAdmin = perfil === 'Administrador';
   const isGar   = perfil === 'Entregador';
+  const isCliente = perfil === 'Cliente';
+  if(isCliente){ document.querySelectorAll('#sidebar .sb-nav > *').forEach(el=>el.style.display='none'); const logo=document.querySelector('#sidebar .sb-logo'); if(logo)logo.style.display=''; const foot=document.querySelector('#sidebar .sb-footer'); if(foot)foot.style.display=''; carregarAreaCliente(); return; }
 
   function show(id, visible, type = 'flex') {
     const el = document.getElementById(id);
@@ -430,6 +441,8 @@ async function confirmarFechamento() {
 //envolve essa fuction a verificação de o usuario é administrador ou não , alem de dar permições e tirar dependendo do cargo
 function ir(pg, btn) {
   const perfil = document.getElementById('sb-perfil').textContent;
+  if (pg === 'cliente' && perfil !== 'Cliente') { toast('Área exclusiva para clientes','err'); return; }
+  if (perfil === 'Cliente' && pg !== 'cliente') { toast('Acesso restrito à área do cliente','err'); return; }
   if (pg === 'usuarios' && perfil !== 'Administrador') {
     toast('Acesso restrito a Administradores', 'err'); return;
   }
@@ -444,6 +457,7 @@ function ir(pg, btn) {
   document.getElementById('pg-' + pg).classList.add('ativa');
   if (btn) btn.classList.add('ativo');
   const loaders = {
+    cliente: carregarAreaCliente,
     dashboard: carregarDashboard,
     pedidos:   carregarPedidos,
     metais:    carregarMetais,
@@ -457,6 +471,40 @@ function ir(pg, btn) {
 
 
 
+
+function escaparHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function carregarAreaCliente(){
+ try{
+  const [metais,pedidos,cliente]=await Promise.all([api('GET','/metais'),api('GET','/meus-pedidos'),api('GET','/meus-dados')]);
+  cMetais=metais;
+  const boas=document.getElementById('cliente-boasvindas');if(boas)boas.textContent='Olá, '+cliente.nome+'! Faça pedidos e acompanhe cada etapa.';
+  const dados=document.getElementById('cliente-dados');
+  if(dados)dados.innerHTML='<div class="customer-account-grid"><div><small>Nome</small><strong>'+escaparHtml(cliente.nome)+'</strong></div><div><small>E-mail</small><strong>'+escaparHtml(cliente.email||USUARIO_LOGADO?.email||'—')+'</strong></div><div><small>Telefone</small><strong>'+escaparHtml(cliente.telefone||'—')+'</strong></div><div><small>Endereço</small><strong>'+escaparHtml([cliente.endereco?.rua,cliente.endereco?.numero,cliente.endereco?.bairro,cliente.endereco?.cidade,cliente.endereco?.cep].filter(Boolean).join(', ')||'Não informado')+'</strong></div></div>';
+  const cat=document.getElementById('catalogo-cliente');if(cat)cat.innerHTML=metais.filter(m=>m.disponivel).map(m=>'<div class="mini-row"><strong>'+escaparHtml(m.nome)+'</strong><span>'+R$(m.precos?.G)+'</span></div>').join('')||'<div class="empty">Nenhum metal disponível.</div>';
+  const lista=document.getElementById('lista-pedidos-cliente');if(lista)lista.innerHTML=pedidos.map(p=>'<div class="mini-row"><div><strong>Pedido #'+String(p.numeroPedido||p._id).padStart(3,'0')+'</strong><div class="mc">'+new Date(p.createdAt).toLocaleString('pt-BR')+' · '+p.itens.map(i=>i.quantidade+'x '+escaparHtml(i.nomeMetal)+' ('+i.tamanho+')').join(', ')+'</div></div><div>'+badge(p.status)+'<br><strong>'+R$(p.total)+'</strong></div></div>').join('')||'<div class="empty">Você ainda não fez pedidos.</div>';
+ }catch(e){toast('Não foi possível carregar sua área: '+e.message,'err');}
+}
+function abrirPedidoCliente(){
+ const sel=document.getElementById('pc-metal');
+ sel.innerHTML=cMetais.filter(m=>m.disponivel).map(m=>'<option value="'+m._id+'">'+escaparHtml(m.nome)+' · '+R$(m.precos?.G)+'</option>').join('');
+ if(!sel.options.length){toast('Não há metais disponíveis.','err');return;}
+ document.getElementById('pc-qtd').value='1';document.getElementById('pc-obs').value='';abrir('m-pedido-cliente');
+}
+async function salvarPedidoCliente(){
+ const metal=document.getElementById('pc-metal').value, quantidade=Number(document.getElementById('pc-qtd').value), tamanho=document.getElementById('pc-tamanho').value;
+ if(!metal||!Number.isInteger(quantidade)||quantidade<1){toast('Informe um item e uma quantidade válida.','err');return;}
+ try{await api('POST','/meus-pedidos',{itens:[{metal,tamanho,quantidade}],formaPagamento:document.getElementById('pc-pagamento').value,observacoes:document.getElementById('pc-obs').value});fechar('m-pedido-cliente');toast('Pedido enviado com sucesso!');carregarAreaCliente();}
+ catch(e){toast('Não foi possível enviar o pedido: '+e.message,'err');}
+}
+function renderizarGraficos(m){
+ if(typeof Chart==='undefined')return;
+ const cor=getComputedStyle(document.documentElement).getPropertyValue('--text').trim()||'#f0f0f0';
+ const labels=m.labels||[], pedidos=m.pedidos||[], fat=m.faturamento||[];
+ const p=document.getElementById('graficoPedidos'), f=document.getElementById('graficoFaturamento');
+ if(p){if(chartPedidos)chartPedidos.destroy();chartPedidos=new Chart(p,{type:'bar',data:{labels,datasets:[{label:'Pedidos',data:pedidos,backgroundColor:'#e8372a',borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:cor}}},scales:{x:{ticks:{color:cor},grid:{display:false}},y:{beginAtZero:true,ticks:{precision:0,color:cor}}}}});}
+ if(f){if(chartFaturamento)chartFaturamento.destroy();chartFaturamento=new Chart(f,{type:'line',data:{labels,datasets:[{label:'Faturamento (R$)',data:fat,borderColor:'#29c76f',backgroundColor:'rgba(41,199,111,.15)',fill:true,tension:.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:cor}}},scales:{x:{ticks:{color:cor},grid:{display:false}},y:{beginAtZero:true,ticks:{color:cor,callback:v=>'R$ '+v}}}}});}
+}
+
 // Essa função é responsável por utilizada para navegar entre seções com base no tipo de perfil 
 async function carregarDashboard() {
   const h = new Date().getHours();
@@ -468,11 +516,8 @@ async function carregarDashboard() {
   }
 
   try {
-    const [metais, clientes, pedidos] = await Promise.all([
-      api('GET', '/metais'),
-      api('GET', '/clientes'),
-      api('GET', '/pedidos'),
-    ]);
+    const [metais, clientes, pedidos, metricas] = await Promise.all([api('GET','/metais'),api('GET','/clientes'),api('GET','/pedidos'),api('GET','/dashboard/metrics')]);
+    renderizarGraficos(metricas);
 
     cMetais = metais;
     cClientes = clientes;
@@ -712,11 +757,12 @@ async function carregarClientes(busca = '') {
 
     el.innerHTML = `
       <table>
-        <thead><tr><th>Nome</th><th>Telefone</th><th>Endereço</th><th>Obs</th><th>Ações</th></tr></thead>
+        <thead><tr><th>Nome</th><th>E-mail / Conta</th><th>Telefone</th><th>Endereço</th><th>Obs</th><th>Ações</th></tr></thead>
         <tbody>
           ${cClientes.map(c => `
             <tr>
               <td><strong>${c.nome}</strong></td>
+              <td>${c.email || 'Cadastro administrativo'}</td>
               <td>${c.telefone}</td>
               <td style="font-size:.76rem;color:var(--muted)">${[c.endereco?.rua, c.endereco?.numero, c.endereco?.bairro, c.endereco?.cidade].filter(Boolean).join(', ') || '—'}</td>
               <td style="font-size:.76rem;color:var(--muted)">${c.observacoes || '—'}</td>
